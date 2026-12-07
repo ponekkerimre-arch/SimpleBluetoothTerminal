@@ -1,0 +1,33 @@
+yaml
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kód letöltése
+        uses: actions/checkout@v4
+
+      - name: Java 17 beállítása
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Jogosultság adása a Gradle-nek
+        run: chmod +x gradlew
+
+      - name: APK fordítása
+        run: ./gradlew assembleDebug
+
+      - name: Elkészült APK feltöltése
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleBluetoothTerminal-piros
+          path: app/build/outputs/apk/debug/app-debug.apk
