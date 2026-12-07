@@ -269,3 +269,84 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     pendingNewline = msg.charAt(msg.length() - 1) == '\r';
                 }
                 CharSequence formatted = TextUtil.toCaretString(msg, newline.length() != 0);
+                int start = spn.length();
+                spn.append(formatted);
+                int end = spn.length();
+
+                String addedText = spn.subSequence(start, end).toString();
+                int pos = 0;
+                while (pos < addedText.length()) {
+                    if (highlightRedLine) {
+                        int nl = addedText.indexOf('\n', pos);
+                        if (nl == -1) {
+                            spn.setSpan(new ForegroundColorSpan(Color.RED), start + pos, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            pos = addedText.length();
+                        } else {
+                            spn.setSpan(new ForegroundColorSpan(Color.RED), start + pos, start + nl + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            highlightRedLine = false;
+                            pos = nl + 1;
+                        }
+                    } else {
+                        int hf = addedText.indexOf("Hello from", pos);
+                        if (hf == -1) {
+                            break;
+                        } else {
+                            highlightRedLine = true;
+                            pos = hf;
+                        }
+                    }
+                }
+            }
+        }
+        receiveText.append(spn);
+    }
+
+    private void status(String str) {
+        SpannableStringBuilder spn = new SpannableStringBuilder(str + '\n');
+        spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorStatusText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        receiveText.append(spn);
+    }
+
+    private void showNotificationSettings() {
+        Intent intent = new Intent();
+        intent.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
+        intent.putExtra("android.provider.extra.APP_PACKAGE", getActivity().getPackageName());
+        startActivity(intent);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        if(Arrays.equals(permissions, new String[]{Manifest.permission.POST_NOTIFICATIONS}) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !service.areNotificationsEnabled())
+            showNotificationSettings();
+    }
+
+    @Override
+    public void onSerialConnect() {
+        status("connected");
+        connected = Connected.True;
+    }
+
+    @Override
+    public void onSerialConnectError(Exception e) {
+        status("connection failed: " + e.getMessage());
+        disconnect();
+    }
+
+    @Override
+    public void onSerialRead(byte[] data) {
+        ArrayDeque<byte[]> datas = new ArrayDeque<>();
+        datas.add(data);
+        receive(datas);
+    }
+
+    public void onSerialRead(ArrayDeque<byte[]> datas) {
+        receive(datas);
+    }
+
+    @Override
+    public void onSerialIoError(Exception e) {
+        status("connection lost: " + e.getMessage());
+        disconnect();
+    }
+}
