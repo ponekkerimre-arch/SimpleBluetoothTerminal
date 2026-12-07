@@ -269,6 +269,3 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     pendingNewline = msg.charAt(msg.length() - 1) == '\r';
                 }
                 CharSequence formatted = TextUtil.toCaretString(msg, newline.length() != 0);
-                int start = spn.length();
-                spn.append(formatted);
-                int end = spn.length();
