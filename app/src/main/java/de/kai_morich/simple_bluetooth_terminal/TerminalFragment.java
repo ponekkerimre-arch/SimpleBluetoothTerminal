@@ -266,7 +266,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                                 edt.delete(edt.length() - 2, edt.length());
                         }
                     }
-                    pendingNewline = msg.charAt(msg.length() - 1) == '\r';
+                                     pendingNewline = msg.charAt(msg.length() - 1) == '\r';
                 }
                 CharSequence formatted = TextUtil.toCaretString(msg, newline.length() != 0);
                 int start = spn.length();
@@ -275,9 +275,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
                 String addedText = spn.subSequence(start, end).toString();
                 int pos = 0;
-                
-                      while (pos < addedText.length()) {
-                                     while (pos < addedText.length()) {
+                while (pos < addedText.length()) {
                     if (highlightColor != 0) {
                         int nl = addedText.indexOf('\n', pos);
                         if (nl == -1) {
@@ -292,10 +290,10 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         String lowerText = addedText.toLowerCase();
                         String[] words = {"hello from", "ready for", "rx:", "+csq:"};
                         int[] colors = {
-                            Color.RED,                     // Hello from -> Piros
-                            Color.RED,                     // Ready for  -> Piros
-                            Color.parseColor("#4FC3F7"),   // RX:        -> Világoskék
-                            Color.YELLOW                   // +CSQ:      -> Sárga
+                            Color.RED,
+                            Color.RED,
+                            Color.parseColor("#4FC3F7"),
+                            Color.YELLOW
                         };
 
                         int earliest = -1;
