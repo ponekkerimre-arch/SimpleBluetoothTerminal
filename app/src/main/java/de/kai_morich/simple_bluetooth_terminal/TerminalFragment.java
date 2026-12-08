@@ -9,7 +9,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -24,6 +26,9 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,12 +36,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Date;
+import java.util.Locale;
 
 public class TerminalFragment extends Fragment implements ServiceConnection, SerialListener {
 
     private enum Connected { False, Pending, True }
+    private static final int CREATE_LOG_FILE_REQUEST = 1001;
+    private static final int MACRO_COUNT = 10;
 
     private String deviceAddress;
     private SerialService service;
@@ -52,9 +63,14 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private String newline = TextUtil.newline_crlf;
     private int highlightColor = 0;
 
-    /*
-     * Lifecycle
-     */
+    private boolean isPaused = false;
+    private final SpannableStringBuilder pausedBuffer = new SpannableStringBuilder();
+    private Button pauseBtn;
+
+    private boolean isLogging = false;
+    private OutputStream logOutputStream = null;
+    private Button logBtn;
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -65,6 +81,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
     @Override
     public void onDestroy() {
+        stopLogging();
         if (connected != Connected.False)
             disconnect();
         getActivity().stopService(new Intent(getActivity(), SerialService.class));
@@ -124,9 +141,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
         service = null;
     }
 
-    /*
-     * UI
-     */
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_terminal, container, false);
@@ -142,7 +156,178 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
         View sendBtn = view.findViewById(R.id.send_btn);
         sendBtn.setOnClickListener(v -> send(sendText.getText().toString()));
+
+        pauseBtn = view.findViewById(R.id.pause_btn);
+        updatePauseButton();
+        pauseBtn.setOnClickListener(v -> togglePause());
+
+        logBtn = view.findViewById(R.id.log_btn);
+        updateLogButton();
+        logBtn.setOnClickListener(v -> toggleLogging());
+
+        LinearLayout leftPanel = view.findViewById(R.id.left_panel);
+        setupMacroButtons(leftPanel);
+
         return view;
+    }
+    private void setupMacroButtons(LinearLayout leftPanel) {
+        SharedPreferences prefs = getActivity().getSharedPreferences("bt_macros", Context.MODE_PRIVATE);
+        for (int i = 0; i < MACRO_COUNT; i++) {
+            final int index = i;
+            Button btn = new Button(getActivity());
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            params.topMargin = 4;
+            btn.setLayoutParams(params);
+            btn.setTextSize(11f);
+            btn.setPadding(4, 4, 4, 4);
+            btn.setAllCaps(false);
+
+            String defaultName = "M" + (i + 1);
+            String savedName = prefs.getString("name_" + i, defaultName);
+            btn.setText(savedName);
+
+            btn.setOnClickListener(v -> {
+                String cmd = prefs.getString("cmd_" + index, "");
+                if (cmd.isEmpty()) {
+                    Toast.makeText(getActivity(), "Tartsd nyomva a beállításhoz!", Toast.LENGTH_SHORT).show();
+                } else {
+                    sendText.setText(cmd);
+                    if (sendText instanceof EditText) {
+                        ((EditText) sendText).setSelection(cmd.length());
+                    }
+                }
+            });
+
+            btn.setOnLongClickListener(v -> {
+                showMacroEditDialog(index, btn, prefs);
+                return true;
+            });
+
+            leftPanel.addView(btn);
+        }
+    }
+
+    private void showMacroEditDialog(int index, Button btn, SharedPreferences prefs) {
+        LinearLayout layout = new LinearLayout(getActivity());
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(40, 20, 40, 10);
+
+        EditText nameInput = new EditText(getActivity());
+        nameInput.setHint("Gomb neve (pl. CSQ)");
+        nameInput.setText(prefs.getString("name_" + index, "M" + (index + 1)));
+        layout.addView(nameInput);
+
+        EditText cmdInput = new EditText(getActivity());
+        cmdInput.setHint("Parancs (pl. AT+CSQ)");
+        cmdInput.setText(prefs.getString("cmd_" + index, ""));
+        layout.addView(cmdInput);
+
+        new AlertDialog.Builder(getActivity())
+                .setTitle("Makró " + (index + 1) + " szerkesztése")
+                .setView(layout)
+                .setPositiveButton("Mentés", (dialog, which) -> {
+                    String newName = nameInput.getText().toString().trim();
+                    if (newName.isEmpty()) newName = "M" + (index + 1);
+                    String newCmd = cmdInput.getText().toString();
+                    prefs.edit()
+                            .putString("name_" + index, newName)
+                            .putString("cmd_" + index, newCmd)
+                            .apply();
+                    btn.setText(newName);
+                })
+                .setNegativeButton("Mégse", null)
+                .show();
+    }
+
+    private void togglePause() {
+        isPaused = !isPaused;
+        updatePauseButton();
+        if (!isPaused && pausedBuffer.length() > 0) {
+            receiveText.append(pausedBuffer);
+            pausedBuffer.clear();
+        }
+    }
+
+    private void updatePauseButton() {
+        if (pauseBtn == null) return;
+        if (isPaused) {
+            pauseBtn.setText("FOLYTAT");
+            pauseBtn.setBackgroundColor(Color.parseColor("#C62828"));
+            pauseBtn.setTextColor(Color.WHITE);
+        } else {
+            pauseBtn.setText("PAUSE");
+            pauseBtn.setBackgroundColor(Color.parseColor("#424242"));
+            pauseBtn.setTextColor(Color.WHITE);
+        }
+    }
+
+    private void toggleLogging() {
+        if (isLogging) {
+            stopLogging();
+            Toast.makeText(getActivity(), "Naplózás leállítva", Toast.LENGTH_SHORT).show();
+        } else {
+            String timeStamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(new Date());
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("text/plain");
+            intent.putExtra(Intent.EXTRA_TITLE, "bt_log_" + timeStamp + ".txt");
+            startActivityForResult(intent, CREATE_LOG_FILE_REQUEST);
+        }
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CREATE_LOG_FILE_REQUEST && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            try {
+                Uri uri = data.getData();
+                logOutputStream = getActivity().getContentResolver().openOutputStream(uri, "wa");
+                isLogging = true;
+                updateLogButton();
+                writeToLog("=== Naplózás elindítva ===\n");
+                Toast.makeText(getActivity(), "Naplózás elindítva", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(getActivity(), "Fájl hiba: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void stopLogging() {
+        isLogging = false;
+        updateLogButton();
+        if (logOutputStream != null) {
+            try {
+                logOutputStream.flush();
+                logOutputStream.close();
+            } catch (Exception ignored) {}
+            logOutputStream = null;
+        }
+    }
+
+    private void updateLogButton() {
+        if (logBtn == null) return;
+        if (isLogging) {
+            logBtn.setText("LOG: BE");
+            logBtn.setBackgroundColor(Color.parseColor("#2E7D32"));
+            logBtn.setTextColor(Color.WHITE);
+        } else {
+            logBtn.setText("LOG: KI");
+            logBtn.setBackgroundColor(Color.parseColor("#424242"));
+            logBtn.setTextColor(Color.WHITE);
+        }
+    }
+
+    private void writeToLog(String text) {
+        if (!isLogging || logOutputStream == null) return;
+        try {
+            logOutputStream.write(text.getBytes());
+            logOutputStream.flush();
+        } catch (Exception e) {
+            stopLogging();
+        }
     }
 
     @Override
@@ -165,6 +350,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
         int id = item.getItemId();
         if (id == R.id.clear) {
             receiveText.setText("");
+            pausedBuffer.clear();
             highlightColor = 0;
             return true;
         } else if (id == R.id.newline) {
@@ -200,9 +386,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
         }
     }
 
-    /*
-     * Serial + UI
-     */
     private void connect() {
         try {
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
@@ -239,132 +422,4 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                 msg = str;
                 data = (str + newline).getBytes();
             }
-            SpannableStringBuilder spn = new SpannableStringBuilder(msg + '\n');
-            spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorSendText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            receiveText.append(spn);
-            service.write(data);
-        } catch (Exception e) {
-            onSerialIoError(e);
-        }
-    }
 
-    private void receive(ArrayDeque<byte[]> datas) {
-        SpannableStringBuilder spn = new SpannableStringBuilder();
-        for (byte[] data : datas) {
-            if (hexEnabled) {
-                spn.append(TextUtil.toHexString(data)).append('\n');
-            } else {
-                String msg = new String(data);
-                if (newline.equals(TextUtil.newline_crlf) && msg.length() > 0) {
-                    msg = msg.replace(TextUtil.newline_crlf, TextUtil.newline_lf);
-                    if (pendingNewline && msg.charAt(0) == '\n') {
-                        if(spn.length() >= 2) {
-                            spn.delete(spn.length() - 2, spn.length());
-                        } else {
-                            Editable edt = receiveText.getEditableText();
-                            if (edt != null && edt.length() >= 2)
-                                edt.delete(edt.length() - 2, edt.length());
-                        }
-                    }
-                                     pendingNewline = msg.charAt(msg.length() - 1) == '\r';
-                }
-                CharSequence formatted = TextUtil.toCaretString(msg, newline.length() != 0);
-                int start = spn.length();
-                spn.append(formatted);
-                int end = spn.length();
-
-                String addedText = spn.subSequence(start, end).toString();
-                int pos = 0;
-                while (pos < addedText.length()) {
-                    if (highlightColor != 0) {
-                        int nl = addedText.indexOf('\n', pos);
-                        if (nl == -1) {
-                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                            pos = addedText.length();
-                        } else {
-                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, start + nl + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                            highlightColor = 0;
-                            pos = nl + 1;
-                        }
-                    } else {
-                        String lowerText = addedText.toLowerCase();
-                        String[] words = {"hello from", "ready for", "rx:", "+csq:"};
-                        int[] colors = {
-                            Color.RED,
-                            Color.RED,
-                            Color.parseColor("#4FC3F7"),
-                            Color.YELLOW
-                        };
-
-                        int earliest = -1;
-                        int matchedColor = 0;
-                        for (int i = 0; i < words.length; i++) {
-                            int idx = lowerText.indexOf(words[i], pos);
-                            if (idx != -1 && (earliest == -1 || idx < earliest)) {
-                                earliest = idx;
-                                matchedColor = colors[i];
-                            }
-                        }
-
-                        if (earliest == -1) {
-                            break;
-                        } else {
-                            highlightColor = matchedColor;
-                            pos = earliest;
-                        }
-                    }
-                }
-            }
-        }
-        receiveText.append(spn);
-    }
-
-    private void status(String str) {
-        SpannableStringBuilder spn = new SpannableStringBuilder(str + '\n');
-        spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorStatusText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        receiveText.append(spn);
-    }
-
-    private void showNotificationSettings() {
-        Intent intent = new Intent();
-        intent.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
-        intent.putExtra("android.provider.extra.APP_PACKAGE", getActivity().getPackageName());
-        startActivity(intent);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        if(Arrays.equals(permissions, new String[]{Manifest.permission.POST_NOTIFICATIONS}) &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !service.areNotificationsEnabled())
-            showNotificationSettings();
-    }
-
-    @Override
-    public void onSerialConnect() {
-        status("connected");
-        connected = Connected.True;
-    }
-
-    @Override
-    public void onSerialConnectError(Exception e) {
-        status("connection failed: " + e.getMessage());
-        disconnect();
-    }
-
-    @Override
-    public void onSerialRead(byte[] data) {
-        ArrayDeque<byte[]> datas = new ArrayDeque<>();
-        datas.add(data);
-        receive(datas);
-    }
-
-    public void onSerialRead(ArrayDeque<byte[]> datas) {
-        receive(datas);
-    }
-
-    @Override
-    public void onSerialIoError(Exception e) {
-        status("connection lost: " + e.getMessage());
-        disconnect();
-    }
-}
