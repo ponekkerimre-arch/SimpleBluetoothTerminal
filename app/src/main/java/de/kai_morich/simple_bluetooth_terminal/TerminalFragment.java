@@ -314,7 +314,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         }
                     }
                 }
-
             }
         }
         receiveText.append(spn);
