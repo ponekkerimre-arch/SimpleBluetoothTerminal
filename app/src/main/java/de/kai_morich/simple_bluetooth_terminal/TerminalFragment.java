@@ -403,7 +403,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
         connected = Connected.False;
         service.disconnect();
     }
-
     private void send(String str) {
         if(connected != Connected.True) {
             Toast.makeText(getActivity(), "not connected", Toast.LENGTH_SHORT).show();
@@ -422,4 +421,150 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                 msg = str;
                 data = (str + newline).getBytes();
             }
+            SpannableStringBuilder spn = new SpannableStringBuilder(msg + '\n');
+            spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorSendText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (isPaused) {
+                pausedBuffer.append(spn);
+            } else {
+                receiveText.append(spn);
+            }
+            writeToLog(">> " + msg + "\n");
+            service.write(data);
+        } catch (Exception e) {
+            onSerialIoError(e);
+        }
+    }
 
+    private void receive(ArrayDeque<byte[]> datas) {
+        SpannableStringBuilder spn = new SpannableStringBuilder();
+        for (byte[] data : datas) {
+            if (hexEnabled) {
+                spn.append(TextUtil.toHexString(data)).append('\n');
+            } else {
+                String msg = new String(data);
+                if (newline.equals(TextUtil.newline_crlf) && msg.length() > 0) {
+                    msg = msg.replace(TextUtil.newline_crlf, TextUtil.newline_lf);
+                    if (pendingNewline && msg.charAt(0) == '\n') {
+                        if(spn.length() >= 2) {
+                            spn.delete(spn.length() - 2, spn.length());
+                        } else if (!isPaused) {
+                            Editable edt = receiveText.getEditableText();
+                            if (edt != null && edt.length() >= 2)
+                                edt.delete(edt.length() - 2, edt.length());
+                        }
+                    }
+                    pendingNewline = msg.charAt(msg.length() - 1) == '\r';
+                }
+                CharSequence formatted = TextUtil.toCaretString(msg, newline.length() != 0);
+                int start = spn.length();
+                spn.append(formatted);
+                int end = spn.length();
+
+                String addedText = spn.subSequence(start, end).toString();
+                int pos = 0;
+                while (pos < addedText.length()) {
+                    if (highlightColor != 0) {
+                        int nl = addedText.indexOf('\n', pos);
+                        if (nl == -1) {
+                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            pos = addedText.length();
+                        } else {
+                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, start + nl + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            highlightColor = 0;
+                            pos = nl + 1;
+                        }
+                    } else {
+                        String lowerText = addedText.toLowerCase();
+                        String[] words = {"hello from", "ready for", "rx:", "+csq:"};
+                        int[] colors = {
+                            Color.RED,
+                            Color.RED,
+                            Color.parseColor("#4FC3F7"),
+                            Color.YELLOW
+                        };
+
+                        int earliest = -1;
+                        int matchedColor = 0;
+                        for (int i = 0; i < words.length; i++) {
+                            int idx = lowerText.indexOf(words[i], pos);
+                            if (idx != -1 && (earliest == -1 || idx < earliest)) {
+                                earliest = idx;
+                                matchedColor = colors[i];
+                            }
+                        }
+
+                        if (earliest == -1) {
+                            break;
+                        } else {
+                            highlightColor = matchedColor;
+                            pos = earliest;
+                        }
+                    }
+                }
+            }
+        }
+        writeToLog(spn.toString());
+        if (isPaused) {
+            pausedBuffer.append(spn);
+        } else {
+            receiveText.append(spn);
+        }
+    }
+
+    private void status(String str) {
+        SpannableStringBuilder spn = new SpannableStringBuilder(str + '\n');
+        spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorStatusText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        writeToLog("[STATUS] " + str + "\n");
+        if (isPaused) {
+            pausedBuffer.append(spn);
+        } else {
+            receiveText.append(spn);
+        }
+    }
+
+    private void showNotificationSettings() {
+        Intent intent = new Intent();
+        intent.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
+        intent.putExtra("android.provider.extra.APP_PACKAGE", getActivity().getPackageName());
+        startActivity(intent);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        if(Arrays.equals(permissions, new String[]{Manifest.permission.POST_NOTIFICATIONS}) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !service.areNotificationsEnabled())
+            showNotificationSettings();
+    }
+
+    @Override
+    public void onSerialConnect() {
+        status("connected");
+        connected = Connected.True;
+    }
+
+    @Override
+    public void onSerialConnectError(Exception e) {
+        status("connection failed: " + e.getMessage());
+        disconnect();
+    }
+
+    @Override
+    public void onSerialRead(byte[] data) {
+        ArrayDeque<byte[]> datas = new ArrayDeque<>();
+        datas.add(data);
+        receive(datas);
+    }
+
+    public void onSerialRead(ArrayDeque<byte[]> datas) {
+        receive(datas);
+    }
+
+    @Override
+    public void onSerialIoError(Exception e) {
+        status("connection lost: " + e.getMessage());
+        disconnect();
+    }
+}
+
+
+    
