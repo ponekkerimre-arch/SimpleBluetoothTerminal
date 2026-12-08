@@ -288,11 +288,21 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         }
                     } else {
                         int hf = addedText.indexOf("Hello from", pos);
-                        if (hf == -1) {
+                        int rf = addedText.indexOf("Ready for", pos);
+                        int found = -1;
+                        if (hf != -1 && rf != -1) {
+                            found = Math.min(hf, rf);
+                        } else if (hf != -1) {
+                            found = hf;
+                        } else {
+                            found = rf;
+                        }
+
+                        if (found == -1) {
                             break;
                         } else {
                             highlightRedLine = true;
-                            pos = hf;
+                            pos = found;
                         }
                     }
                 }
