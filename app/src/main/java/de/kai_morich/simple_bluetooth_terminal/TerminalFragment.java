@@ -50,7 +50,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private boolean hexEnabled = false;
     private boolean pendingNewline = false;
     private String newline = TextUtil.newline_crlf;
-    private boolean highlightRedLine = false;
+    private int highlightColor = 0;
 
     /*
      * Lifecycle
@@ -165,7 +165,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
         int id = item.getItemId();
         if (id == R.id.clear) {
             receiveText.setText("");
-            highlightRedLine = false;
+            highlightColor = 0;
             return true;
         } else if (id == R.id.newline) {
             String[] newlineNames = getResources().getStringArray(R.array.newline_names);
@@ -275,37 +275,46 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
                 String addedText = spn.subSequence(start, end).toString();
                 int pos = 0;
-                while (pos < addedText.length()) {
-                    if (highlightRedLine) {
+                
+                      while (pos < addedText.length()) {
+                    if (highlightColor != 0) {
                         int nl = addedText.indexOf('\n', pos);
                         if (nl == -1) {
-                            spn.setSpan(new ForegroundColorSpan(Color.RED), start + pos, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                             pos = addedText.length();
                         } else {
-                            spn.setSpan(new ForegroundColorSpan(Color.RED), start + pos, start + nl + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                            highlightRedLine = false;
+                            spn.setSpan(new ForegroundColorSpan(highlightColor), start + pos, start + nl + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            highlightColor = 0;
                             pos = nl + 1;
                         }
                     } else {
-                        int hf = addedText.indexOf("Hello from", pos);
-                        int rf = addedText.indexOf("Ready for", pos);
-                        int found = -1;
-                        if (hf != -1 && rf != -1) {
-                            found = Math.min(hf, rf);
-                        } else if (hf != -1) {
-                            found = hf;
-                        } else {
-                            found = rf;
+                        String[] words = {"Hello from", "Ready for", "RX:", "CSQ:"};
+                        int[] colors = {
+                            Color.RED,                     // Hello from -> Piros
+                            Color.RED,                     // Ready for  -> Piros
+                            Color.parseColor("#4FC3F7"),   // RX:        -> Világoskék
+                            Color.YELLOW                   // CSQ:       -> Sárga
+                        };
+
+                        int earliest = -1;
+                        int matchedColor = 0;
+                        for (int i = 0; i < words.length; i++) {
+                            int idx = addedText.indexOf(words[i], pos);
+                            if (idx != -1 && (earliest == -1 || idx < earliest)) {
+                                earliest = idx;
+                                matchedColor = colors[i];
+                            }
                         }
 
-                        if (found == -1) {
+                        if (earliest == -1) {
                             break;
                         } else {
-                            highlightRedLine = true;
-                            pos = found;
+                            highlightColor = matchedColor;
+                            pos = earliest;
                         }
                     }
                 }
+
             }
         }
         receiveText.append(spn);
