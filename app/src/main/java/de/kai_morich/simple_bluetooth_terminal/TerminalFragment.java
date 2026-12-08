@@ -277,6 +277,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                 int pos = 0;
                 
                       while (pos < addedText.length()) {
+                                     while (pos < addedText.length()) {
                     if (highlightColor != 0) {
                         int nl = addedText.indexOf('\n', pos);
                         if (nl == -1) {
@@ -288,18 +289,19 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                             pos = nl + 1;
                         }
                     } else {
-                        String[] words = {"Hello from", "Ready for", "RX:", "CSQ:"};
+                        String lowerText = addedText.toLowerCase();
+                        String[] words = {"hello from", "ready for", "rx:", "+csq:"};
                         int[] colors = {
                             Color.RED,                     // Hello from -> Piros
                             Color.RED,                     // Ready for  -> Piros
                             Color.parseColor("#4FC3F7"),   // RX:        -> Világoskék
-                            Color.YELLOW                   // +CSQ:       -> Sárga
+                            Color.YELLOW                   // +CSQ:      -> Sárga
                         };
 
                         int earliest = -1;
                         int matchedColor = 0;
                         for (int i = 0; i < words.length; i++) {
-                            int idx = addedText.indexOf(words[i], pos);
+                            int idx = lowerText.indexOf(words[i], pos);
                             if (idx != -1 && (earliest == -1 || idx < earliest)) {
                                 earliest = idx;
                                 matchedColor = colors[i];
