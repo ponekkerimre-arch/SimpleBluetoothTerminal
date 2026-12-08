@@ -293,7 +293,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                             Color.RED,                     // Hello from -> Piros
                             Color.RED,                     // Ready for  -> Piros
                             Color.parseColor("#4FC3F7"),   // RX:        -> Világoskék
-                            Color.YELLOW                   // CSQ:       -> Sárga
+                            Color.YELLOW                   // +CSQ:       -> Sárga
                         };
 
                         int earliest = -1;
