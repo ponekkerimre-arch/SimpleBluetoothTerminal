@@ -501,7 +501,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         }
                     }
                 }
-                                String fullAddedLower = spn.subSequence(start, end).toString().toLowerCase();
+                                             String fullAddedLower = spn.subSequence(start, end).toString().toLowerCase();
 
                 int satIdx = fullAddedLower.indexOf("sat=");
                 while (satIdx != -1) {
@@ -524,6 +524,19 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     int colorEnd = satsIdx + 4;
                     spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + colorStart, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     satsIdx = fullAddedLower.indexOf("sats", colorEnd);
+                }
+
+                int satSlashIdx = fullAddedLower.indexOf("sat\\");
+                while (satSlashIdx != -1) {
+                    int colorStart = Math.max(0, satSlashIdx - 2);
+                    int lastNl = fullAddedLower.lastIndexOf('\n', satSlashIdx);
+                    if (lastNl != -1 && lastNl + 1 > colorStart) {
+                        colorStart = lastNl + 1;
+                    }
+                    int colorEnd = satSlashIdx + 4;
+                    spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + colorStart, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    satSlashIdx = fullAddedLower.indexOf("sat\\", colorEnd);
+                }
                 }
 
             }
