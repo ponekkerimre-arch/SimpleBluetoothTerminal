@@ -62,7 +62,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private boolean pendingNewline = false;
     private String newline = TextUtil.newline_crlf;
     private int highlightColor = 0;
-
     private boolean isPaused = false;
     private final SpannableStringBuilder pausedBuffer = new SpannableStringBuilder();
     private Button pauseBtn;
@@ -70,6 +69,9 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private boolean isLogging = false;
     private OutputStream logOutputStream = null;
     private Button logBtn;
+    private TextView satBox;
+    private TextView csqBox;
+
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -145,6 +147,9 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_terminal, container, false);
         receiveText = view.findViewById(R.id.receive_text);
+        satBox = view.findViewById(R.id.sat_box);
+        csqBox = view.findViewById(R.id.csq_box);
+
         receiveText.setTextColor(getResources().getColor(R.color.colorRecieveText));
         receiveText.setMovementMethod(ScrollingMovementMethod.getInstance());
 
@@ -537,6 +542,36 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + colorStart, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     satSlashIdx = fullAddedLower.indexOf("sat\\", colorEnd);
                 }
+                String originalAdded = spn.subSequence(start, end).toString();
+
+                int csqPos = fullAddedLower.indexOf("+csq:");
+                if (csqPos != -1) {
+                    int valStart = csqPos + 5;
+                    int valEnd = fullAddedLower.indexOf('\n', valStart);
+                    if (valEnd == -1) valEnd = originalAdded.length();
+                    String csqVal = originalAdded.substring(valStart, valEnd).trim();
+                    if (!csqVal.isEmpty() && csqBox != null) {
+                        csqBox.setText("CSQ: " + csqVal);
+                    }
+                }
+
+                int satEqPos = fullAddedLower.indexOf("sat=");
+                if (satEqPos != -1) {
+                    int valStart = satEqPos + 4;
+                    int valEnd = Math.min(originalAdded.length(), valStart + 3);
+                    int nl = fullAddedLower.indexOf('\n', valStart);
+                    if (nl != -1 && nl < valEnd) valEnd = nl;
+                    String satVal = originalAdded.substring(valStart, valEnd).replaceAll("[^0-9]", "");
+                    if (!satVal.isEmpty() && satBox != null) {
+                        satBox.setText("SAT: " + satVal);
+                    
+                int satsPos = fullAddedLower.indexOf("sats");
+                if (satsPos == -1) satsPos = fullAddedLower.indexOf("sat\\");
+                if (satsPos != -1) {
+                    int valStart = Math.max(0, satsPos - 3);
+                    String rawBefore = originalAdded.substring(valStart, satsPos).replaceAll("[^0-9]", "");
+                    if (!rawBefore.isEmpty() && satBox != null) {
+                        satBox.setText("SAT: " + rawBefore);
             }
         }
         writeToLog(spn.toString());
