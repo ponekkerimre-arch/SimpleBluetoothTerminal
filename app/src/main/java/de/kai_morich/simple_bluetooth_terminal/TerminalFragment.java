@@ -501,6 +501,31 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         }
                     }
                 }
+                                String fullAddedLower = spn.subSequence(start, end).toString().toLowerCase();
+
+                int satIdx = fullAddedLower.indexOf("sat=");
+                while (satIdx != -1) {
+                    int colorEnd = Math.min(fullAddedLower.length(), satIdx + 4 + 2);
+                    int nextNl = fullAddedLower.indexOf('\n', satIdx);
+                    if (nextNl != -1 && nextNl < colorEnd) {
+                        colorEnd = nextNl;
+                    }
+                    spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + satIdx, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    satIdx = fullAddedLower.indexOf("sat=", colorEnd);
+                }
+
+                int satsIdx = fullAddedLower.indexOf("sats");
+                while (satsIdx != -1) {
+                    int colorStart = Math.max(0, satsIdx - 3);
+                    int lastNl = fullAddedLower.lastIndexOf('\n', satsIdx);
+                    if (lastNl != -1 && lastNl + 1 > colorStart) {
+                        colorStart = lastNl + 1;
+                    }
+                    int colorEnd = satsIdx + 4;
+                    spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + colorStart, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    satsIdx = fullAddedLower.indexOf("sats", colorEnd);
+                }
+
             }
         }
         writeToLog(spn.toString());
