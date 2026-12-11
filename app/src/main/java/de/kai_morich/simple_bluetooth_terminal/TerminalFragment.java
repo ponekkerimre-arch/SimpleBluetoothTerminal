@@ -537,8 +537,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     spn.setSpan(new ForegroundColorSpan(Color.WHITE), start + colorStart, start + colorEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     satSlashIdx = fullAddedLower.indexOf("sat\\", colorEnd);
                 }
-                }
-
             }
         }
         writeToLog(spn.toString());
