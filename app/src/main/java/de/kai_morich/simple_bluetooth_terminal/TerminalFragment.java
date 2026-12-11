@@ -35,6 +35,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -71,7 +72,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private boolean isLogging = false;
     private OutputStream logOutputStream = null;
     private Button logBtn;
-
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -438,7 +438,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
             onSerialIoError(e);
         }
     }
-
     private void receive(ArrayDeque<byte[]> datas) {
         SpannableStringBuilder spn = new SpannableStringBuilder();
         for (byte[] data : datas) {
@@ -550,3 +549,94 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     int valStart = csqPos + 5;
                     int valEnd = fullAddedLower.indexOf('\n', valStart);
                     if (valEnd == -1) valEnd = originalAdded.length();
+                    String csqVal = originalAdded.substring(valStart, valEnd).trim();
+                    if (!csqVal.isEmpty() && csqBox != null) {
+                        csqBox.setText("CSQ: " + csqVal);
+                    }
+                }
+
+                int satEqPos = fullAddedLower.indexOf("sat=");
+                if (satEqPos != -1) {
+                    int valStart = satEqPos + 4;
+                    int valEnd = Math.min(originalAdded.length(), valStart + 3);
+                    int nl = fullAddedLower.indexOf('\n', valStart);
+                    if (nl != -1 && nl < valEnd) valEnd = nl;
+                    String satVal = originalAdded.substring(valStart, valEnd).replaceAll("[^0-9]", "");
+                    if (!satVal.isEmpty() && satBox != null) {
+                        satBox.setText("SAT: " + satVal);
+                    }
+                }
+
+                int satsPos = fullAddedLower.indexOf("sats");
+                if (satsPos == -1) satsPos = fullAddedLower.indexOf("sat\\");
+                if (satsPos != -1) {
+                    int valStart = Math.max(0, satsPos - 3);
+                    String rawBefore = originalAdded.substring(valStart, satsPos).replaceAll("[^0-9]", "");
+                    if (!rawBefore.isEmpty() && satBox != null) {
+                        satBox.setText("SAT: " + rawBefore);
+                    }
+                }
+            }
+        }
+        writeToLog(spn.toString());
+        if (isPaused) {
+            pausedBuffer.append(spn);
+        } else {
+            receiveText.append(spn);
+        }
+    }
+
+    private void status(String str) {
+        SpannableStringBuilder spn = new SpannableStringBuilder(str + '\n');
+        spn.setSpan(new ForegroundColorSpan(getResources().getColor(R.color.colorStatusText)), 0, spn.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        writeToLog("[STATUS] " + str + "\n");
+        if (isPaused) {
+            pausedBuffer.append(spn);
+        } else {
+            receiveText.append(spn);
+        }
+    }
+
+    private void showNotificationSettings() {
+        Intent intent = new Intent();
+        intent.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
+        intent.putExtra("android.provider.extra.APP_PACKAGE", getActivity().getPackageName());
+        startActivity(intent);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        if(Arrays.equals(permissions, new String[]{Manifest.permission.POST_NOTIFICATIONS}) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !service.areNotificationsEnabled())
+            showNotificationSettings();
+    }
+
+    @Override
+    public void onSerialConnect() {
+        status("connected");
+        connected = Connected.True;
+    }
+
+    @Override
+    public void onSerialConnectError(Exception e) {
+        status("connection failed: " + e.getMessage());
+        disconnect();
+    }
+
+    @Override
+    public void onSerialRead(byte[] data) {
+        ArrayDeque<byte[]> datas = new ArrayDeque<>();
+        datas.add(data);
+        receive(datas);
+    }
+
+    public void onSerialRead(ArrayDeque<byte[]> datas) {
+        receive(datas);
+    }
+
+    @Override
+    public void onSerialIoError(Exception e) {
+        status("connection lost: " + e.getMessage());
+        disconnect();
+    }
+}
