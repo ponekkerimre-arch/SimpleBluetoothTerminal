@@ -181,8 +181,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
             return errView;
         }
     }
-
-    }
     private void setupMacroButtons(LinearLayout leftPanel) {
         SharedPreferences prefs = getActivity().getSharedPreferences("bt_macros", Context.MODE_PRIVATE);
         for (int i = 0; i < MACRO_COUNT; i++) {
