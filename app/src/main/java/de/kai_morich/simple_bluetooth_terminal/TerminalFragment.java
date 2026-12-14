@@ -141,38 +141,47 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     public void onServiceDisconnected(ComponentName name) {
         service = null;
     }
-
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_terminal, container, false);
-        receiveText = view.findViewById(R.id.receive_text);
-        receiveText.setTextColor(getResources().getColor(R.color.colorRecieveText));
-        receiveText.setMovementMethod(ScrollingMovementMethod.getInstance());
+        try {
+            View view = inflater.inflate(R.layout.fragment_terminal, container, false);
+            receiveText = view.findViewById(R.id.receive_text);
+            receiveText.setTextColor(getResources().getColor(R.color.colorRecieveText));
+            receiveText.setMovementMethod(ScrollingMovementMethod.getInstance());
 
-        satBox = view.findViewById(R.id.sat_box);
-        csqBox = view.findViewById(R.id.csq_box);
+            satBox = view.findViewById(R.id.sat_box);
+            csqBox = view.findViewById(R.id.csq_box);
 
-        sendText = view.findViewById(R.id.send_text);
-        hexWatcher = new TextUtil.HexWatcher(sendText);
-        hexWatcher.enable(hexEnabled);
-        sendText.addTextChangedListener(hexWatcher);
-        sendText.setHint(hexEnabled ? "HEX mode" : "");
+            sendText = view.findViewById(R.id.send_text);
+            hexWatcher = new TextUtil.HexWatcher(sendText);
+            hexWatcher.enable(hexEnabled);
+            sendText.addTextChangedListener(hexWatcher);
+            sendText.setHint(hexEnabled ? "HEX mode" : "");
 
-        View sendBtn = view.findViewById(R.id.send_btn);
-        sendBtn.setOnClickListener(v -> send(sendText.getText().toString()));
+            View sendBtn = view.findViewById(R.id.send_btn);
+            sendBtn.setOnClickListener(v -> send(sendText.getText().toString()));
 
-        pauseBtn = view.findViewById(R.id.pause_btn);
-        updatePauseButton();
-        pauseBtn.setOnClickListener(v -> togglePause());
+            pauseBtn = view.findViewById(R.id.pause_btn);
+            updatePauseButton();
+            pauseBtn.setOnClickListener(v -> togglePause());
 
-        logBtn = view.findViewById(R.id.log_btn);
-        updateLogButton();
-        logBtn.setOnClickListener(v -> toggleLogging());
+            logBtn = view.findViewById(R.id.log_btn);
+            updateLogButton();
+            logBtn.setOnClickListener(v -> toggleLogging());
 
-        LinearLayout leftPanel = view.findViewById(R.id.left_panel);
-        setupMacroButtons(leftPanel);
+            LinearLayout leftPanel = view.findViewById(R.id.left_panel);
+            setupMacroButtons(leftPanel);
 
-        return view;
+            return view;
+        } catch (Throwable e) {
+            TextView errView = new TextView(getActivity());
+            errView.setTextColor(Color.RED);
+            errView.setPadding(24, 24, 24, 24);
+            errView.setText("HIBA: " + e.toString() + "\nOk: " + (e.getCause() != null ? e.getCause().toString() : "nincs"));
+            return errView;
+        }
+    }
+
     }
     private void setupMacroButtons(LinearLayout leftPanel) {
         SharedPreferences prefs = getActivity().getSharedPreferences("bt_macros", Context.MODE_PRIVATE);
