@@ -615,9 +615,7 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z2Pos, start + z2End, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
                   }
-                }
-            }
-        }
+              }
         writeToLog(spn.toString());
         if (isPaused) {
             pausedBuffer.append(spn);
