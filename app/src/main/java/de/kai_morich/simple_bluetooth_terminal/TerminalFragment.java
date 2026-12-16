@@ -579,7 +579,6 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                         satBox.setText("SAT: " + satVal);
                     }
                 }
-
                 int satsPos = fullAddedLower.indexOf("sats");
                 if (satsPos == -1) satsPos = fullAddedLower.indexOf("sat\\");
                 if (satsPos != -1) {
@@ -587,33 +586,35 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     String rawBefore = originalAdded.substring(valStart, satsPos).replaceAll("[^0-9]", "");
                     if (!rawBefore.isEmpty() && satBox != null) {
                         satBox.setText("SAT: " + rawBefore);
-                                        int z1Pos = fullAddedLower.indexOf("zone 1:");
+                    }
+                }
+
+                int z1Pos = fullAddedLower.indexOf("zone 1:");
                 if (z1Pos != -1) {
-                    int valStart = z1Pos + 7;
-                    int valEnd = Math.min(originalAdded.length(), valStart + 6);
-                    int nl = fullAddedLower.indexOf('\n', valStart);
-                    if (nl != -1 && nl < valEnd) valEnd = nl;
-                    String z1Val = originalAdded.substring(valStart, valEnd).trim();
+                    int z1Start = z1Pos + 7;
+                    int z1End = Math.min(originalAdded.length(), z1Start + 6);
+                    int nl1 = fullAddedLower.indexOf('\n', z1Start);
+                    if (nl1 != -1 && nl1 < z1End) z1End = nl1;
+                    String z1Val = originalAdded.substring(z1Start, z1End).trim();
                     if (zone1Box != null) {
                         zone1Box.setText("Zone 1: " + z1Val);
                     }
-                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z1Pos, start + valEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z1Pos, start + z1End, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
 
                 int z2Pos = fullAddedLower.indexOf("zone 2:");
                 if (z2Pos != -1) {
-                    int valStart = z2Pos + 7;
-                    int valEnd = Math.min(originalAdded.length(), valStart + 6);
-                    int nl = fullAddedLower.indexOf('\n', valStart);
-                    if (nl != -1 && nl < valEnd) valEnd = nl;
-                    String z2Val = originalAdded.substring(valStart, valEnd).trim();
+                    int z2Start = z2Pos + 7;
+                    int z2End = Math.min(originalAdded.length(), z2Start + 6);
+                    int nl2 = fullAddedLower.indexOf('\n', z2Start);
+                    if (nl2 != -1 && nl2 < z2End) z2End = nl2;
+                    String z2Val = originalAdded.substring(z2Start, z2End).trim();
                     if (zone2Box != null) {
                         zone2Box.setText("Zone 2: " + z2Val);
                     }
-                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z2Pos, start + valEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-
+                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z2Pos, start + z2End, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
+                  }
                 }
             }
         }
