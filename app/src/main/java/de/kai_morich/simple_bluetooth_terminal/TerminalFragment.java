@@ -57,6 +57,9 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
     private TextUtil.HexWatcher hexWatcher;
     private TextView satBox;
     private TextView csqBox;
+    private TextView zone1Box;
+    private TextView zone2Box;
+
 
     private Connected connected = Connected.False;
     private boolean initialStart = true;
@@ -151,6 +154,9 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
             satBox = view.findViewById(R.id.sat_box);
             csqBox = view.findViewById(R.id.csq_box);
+            zone1Box = view.findViewById(R.id.zone1_box);
+            zone2Box = view.findViewById(R.id.zone2_box);
+
 
             sendText = view.findViewById(R.id.send_text);
             hexWatcher = new TextUtil.HexWatcher(sendText);
@@ -581,6 +587,32 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
                     String rawBefore = originalAdded.substring(valStart, satsPos).replaceAll("[^0-9]", "");
                     if (!rawBefore.isEmpty() && satBox != null) {
                         satBox.setText("SAT: " + rawBefore);
+                                        int z1Pos = fullAddedLower.indexOf("zone 1:");
+                if (z1Pos != -1) {
+                    int valStart = z1Pos + 7;
+                    int valEnd = Math.min(originalAdded.length(), valStart + 6);
+                    int nl = fullAddedLower.indexOf('\n', valStart);
+                    if (nl != -1 && nl < valEnd) valEnd = nl;
+                    String z1Val = originalAdded.substring(valStart, valEnd).trim();
+                    if (zone1Box != null) {
+                        zone1Box.setText("Zone 1: " + z1Val);
+                    }
+                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z1Pos, start + valEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+
+                int z2Pos = fullAddedLower.indexOf("zone 2:");
+                if (z2Pos != -1) {
+                    int valStart = z2Pos + 7;
+                    int valEnd = Math.min(originalAdded.length(), valStart + 6);
+                    int nl = fullAddedLower.indexOf('\n', valStart);
+                    if (nl != -1 && nl < valEnd) valEnd = nl;
+                    String z2Val = originalAdded.substring(valStart, valEnd).trim();
+                    if (zone2Box != null) {
+                        zone2Box.setText("Zone 2: " + z2Val);
+                    }
+                    spn.setSpan(new ForegroundColorSpan(Color.parseColor("#FF9800")), start + z2Pos, start + valEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+
                     }
                 }
             }
